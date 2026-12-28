@@ -46,6 +46,6 @@ def _stub_splash_module():
 
 _stub_splash_module()
 
-from runviewer.__main__ import RunViewer, RunviewerServer  # noqa: E402
+from runviewer.__main__ import RunViewer, RunviewerServer, Shot  # noqa: E402
 
-__all__ = ['RunViewer', 'RunviewerServer']
+__all__ = ['RunViewer', 'RunviewerServer', 'Shot']

@@ -1258,7 +1258,7 @@ class Shot:
                 self._markers[self.stop_time] = {'color': [0,0,0], 'label' : 'End'}
 
     def add_trace(self, name, trace, parent_device_name, connection):
-        name = str(name)
+        name = ensure_str(name)
         self._channels[name] = {'device_name': parent_device_name, 'port': connection}
         self._traces[name] = trace
 
