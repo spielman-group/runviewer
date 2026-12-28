@@ -395,6 +395,11 @@ class RunViewer(LabscriptGuiApplication):
                 f'{filename} is a channel configuration; use Load channel config.'
             )
             return
+        if 'channels' in save_data:
+            self.error_dialog(
+                f'{filename} is an older channel preset and cannot be loaded as a window layout.'
+            )
+            return
         self.restore_geometry(save_data)
         self.configuration_loaded(save_target)
 
@@ -659,6 +664,14 @@ class RunViewer(LabscriptGuiApplication):
         if config_file:
             # LEGACY INI COMPATIBILITY. DEPRECATED CODE, WILL BE REMOVED.
             appconfig = load_appconfig(config_file)
+            if (
+                'runviewer_channels' not in appconfig
+                and 'channels' in appconfig.get('runviewer_state', {})
+            ):
+                self.error_dialog(
+                    f'This version of runviewer cannot load the older channel preset in {config_file}.'
+                )
+                return
             channels = appconfig.get('runviewer_channels', {}).get('channels', [])
 
             for row, (channel, checked) in enumerate(channels):

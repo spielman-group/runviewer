@@ -11,7 +11,7 @@
 # the project for the full license.                                 #
 #                                                                   #
 #####################################################################
-"""What *Save channel config* offers the save panel, and what it writes.
+"""Saving channel presets and handling presets from older runviewer versions.
 
 The panel belongs to the operating system, so ``QFileDialog`` is replaced in
 ``file_dialogs`` and the arguments it was given are read back.
@@ -20,9 +20,16 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 import labscript_utils.qtwidgets.file_dialogs as file_dialogs
-from labscript_utils.labconfig import load_appconfig
+from labscript_utils.labconfig import load_appconfig, save_appconfig
+from labscript_utils.qtwidgets.leftclick import TreeView
+from qtutils import UiLoader
+from qtutils.qt import QtGui, QtWidgets
 from qtutils.qt.QtCore import Qt
 
 # From fixtures, which stubs the splash before importing the application:
@@ -169,6 +176,39 @@ class SaveChannelConfigContentTests(unittest.TestCase):
             [['ni_card/ao0', True], ['ni_card/ao1', False]],
             'each channel is stored with its checked state',
         )
+
+
+@pytest.mark.parametrize('load_as_layout', [True, False], ids=['layout', 'channels'])
+def test_legacy_channel_preset_is_preserved(tmp_path, monkeypatch, load_as_layout):
+    path = tmp_path / RunViewer.default_config_filename
+    preset = {'runviewer_state': {'channels': [['ni_card/ao0', True]]}}
+    save_appconfig(path, preset)
+
+    _app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    viewer = RunViewer.__new__(RunViewer)
+    loader = UiLoader()
+    loader.registerCustomWidget(TreeView)
+    ui_path = Path(__file__).resolve().parents[1] / 'runviewer' / 'main.ui'
+    viewer.ui = loader.load(str(ui_path))
+    viewer.init_config_window_title()
+    viewer.last_save_config_file = viewer.last_save_data = None
+    viewer.default_config_path = str(tmp_path)
+    viewer.channel_model = QtGui.QStandardItemModel()
+    viewer.update_plot_positions = Mock()
+    viewer.error_dialog = Mock()
+
+    if load_as_layout:
+        viewer.load_configuration(path)
+        viewer.ui.resize(viewer.ui.width() + 100, viewer.ui.height())
+        viewer.offer_to_save_changes('Quit runviewer', quitting=True)
+    else:
+        monkeypatch.setattr(file_dialogs, 'open_file', lambda *args: str(path))
+        viewer.on_load_channel_config()
+
+    assert load_appconfig(path) == preset
+    assert viewer.channel_model.rowCount() == 0
+    viewer.error_dialog.assert_called_once()
+    assert 'older channel preset' in viewer.error_dialog.call_args.args[0]
 
 
 if __name__ == '__main__':
